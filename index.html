@@ -27,7 +27,7 @@
   </div>
   <p id="loading">地圖打開中…</p>
   <button id="overview" type="button" hidden>看整張地圖</button>
-  <button id="preview-open" type="button" hidden>預覽工具</button>
+  <button id="preview-open" type="button" hidden>測試模式</button>
 </main>
 
 <footer>
@@ -59,10 +59,10 @@
   </section>
 </div>
 
-<!-- 預覽工具（正式玩家看不到） -->
+<!-- 測試模式（要有保密代碼才會出現） -->
 <div class="veil" id="preview" hidden>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="preview-title">
-    <h2 id="preview-title">預覽工具</h2>
+    <h2 id="preview-title">測試模式</h2>
     <p>按一個數字，模擬玩家剛破完那一關、從 LINE 連進來。</p>
     <div id="preview-spots"></div>
     <div class="row">
@@ -78,6 +78,7 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="config.js"></script>
+<script src="progress.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

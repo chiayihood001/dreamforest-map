@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 每位玩家只能讀寫自己的紀錄，而且只能存第 1 到 9 站
+    match /visitors/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['lit', 'updatedAt'])
+          && d.keys().hasAll(['lit', 'updatedAt'])
+          && d.lit is list
+          && d.lit.size() <= 9
+          && d.lit.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9])
+          && d.updatedAt == request.time;
+      }
+      allow get: if mine();
+      allow create, update: if mine() && valid();
+    }
+  }
+}

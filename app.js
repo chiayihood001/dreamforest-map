@@ -5,15 +5,8 @@ const SPOTS = CFG.spots;
 const TOTAL = SPOTS.length;
 const $ = id => document.getElementById(id);
 
-/* ========== 進度 ==========
-   第 1 階段只放在記憶體，重新整理就歸零。
-   第 2 階段只需改寫這一塊（手機＋雲端），畫面不用動。 */
-const Progress = {
-  lit: new Set(),
-  add(id) { const isNew = !this.lit.has(id); this.lit.add(id); return isNew; },
-  clear() { this.lit.clear(); },
-  get complete() { return this.lit.size === TOTAL; },
-};
+/* 進度、解鎖代碼、雲端都在 progress.js */
+const Progress = window.Progress;
 
 /* ========== 外部連結 ========== */
 const LINKS = {
@@ -63,13 +56,14 @@ SPOTS.forEach(s => {
   p.type = "button";
   p.className = "btn";
   p.textContent = s.id;
-  p.addEventListener("click", () => { closeAll(); arrive(s.id); });
+  p.addEventListener("click", () => { closeAll(); arrive(s); });
   $("preview-spots").append(p);
 });
 
 function render() {
+  const now = Progress.lit;
   SPOTS.forEach(s => {
-    const lit = Progress.lit.has(s.id);
+    const lit = now.has(s.id);
     const label = `第 ${s.id} 關 ${s.name}，${s.place}，${lit ? "已點亮" : "還沒點亮"}`;
     for (const el of [$("spot-" + s.id), $("chip-" + s.id)]) {
       el.classList.toggle("lit", lit);
@@ -77,8 +71,8 @@ function render() {
       el.setAttribute("aria-label", label);
     }
   });
-  $("count").textContent = Progress.lit.size;
-  $("ring").style.strokeDasharray = `${Progress.lit.size / TOTAL * 100} 100`;
+  $("count").textContent = now.size;
+  $("ring").style.strokeDasharray = `${now.size / TOTAL * 100} 100`;
   $("foot-done").hidden = !Progress.complete;
   $("foot-line").hidden = Progress.complete;
 }
@@ -112,26 +106,46 @@ function openSpot(s, isNew = false) {
   focusOn(s, sheet.firstElementChild.offsetHeight);
 }
 
+/* 代碼錯誤：不亮燈，也不動原本的進度 */
+function openBadLink() {
+  closeAll();
+  const sheet = $("sheet");
+  sheet.classList.remove("is-lit", "is-new");
+  $("sheet-state").textContent = "沒有解鎖";
+  $("sheet-title").textContent = CFG.text.badLinkTitle;
+  $("sheet-place").textContent = "";
+  $("sheet-note").textContent = CFG.text.badLinkNote;
+  $("sheet-line").hidden = false;
+  sheet.hidden = false;
+}
+
 function openDone() {
   closeAll();
+  Progress.markDoneSeen();
   $("done").hidden = false;
 }
 $("foot-done").addEventListener("click", openDone);
 
 /* 玩家破關後從 LINE 連進來 */
-async function arrive(id) {
-  const s = SPOTS.find(x => x.id === id);
-  if (!s) return;
+async function arrive(s, isNew = Progress.add(s.id)) {
   const me = ++run;
-  if (!Progress.add(id)) { openSpot(s); return; }   // 已點亮過：不重播、不重算
+  if (!isNew) {                       // 已點亮過：不重播、不重算
+    if (Progress.complete && !Progress.doneSeen) celebrate(me); else openSpot(s);
+    return;
+  }
+  // 進度這時已經存好，以下只是動畫，中途關掉也不會少
   fit(true);
   await wait(500); if (me !== run) return render();
   focusOn(s);
   await wait(800); if (me !== run) return render();
-  $("spot-" + id).classList.add("fresh");
+  $("spot-" + s.id).classList.add("fresh");
   render();
   await wait(1900); if (me !== run) return;
-  if (!Progress.complete) { openSpot(s, true); return; }
+  if (Progress.complete && !Progress.doneSeen) celebrate(me);
+  else openSpot(s, true);
+}
+/* 第一次集滿才會自動跳，之後用下方按鈕開 */
+async function celebrate(me = ++run) {
   fit(true);
   await wait(1200); if (me !== run) return;
   openDone();
@@ -263,12 +277,14 @@ addEventListener("resize", () => {
   if (now !== size) { size = now; fit(); }
 });
 
-/* ========== 預覽工具 ========== */
-if (CFG.preview) {
+/* ========== 測試模式（要有保密代碼才會出現） ========== */
+function enableTestMode() {
   $("preview-open").hidden = false;
   $("preview-open").addEventListener("click", () => { closeAll(); $("preview").hidden = false; });
-  const missing = Object.keys(MISSING).filter(k => !LINKS[k]).map(k => MISSING[k]);
-  $("preview-missing").textContent = missing.join("、");
+  $("preview-missing").textContent = [
+    ...Object.keys(MISSING).filter(k => !LINKS[k]).map(k => MISSING[k]),
+    ...(CFG.firebase.projectId ? [] : ["雲端備份尚未設定"]),
+  ].join("、");
   const actions = {
     reset() { Progress.clear(); },
     eight() { Progress.clear(); SPOTS.slice(0, -1).forEach(s => Progress.add(s.id)); },
@@ -283,12 +299,35 @@ if (CFG.preview) {
 }
 
 /* ========== 開始 ========== */
-render();
-fit();
-const ready = () => { $("loading").hidden = true; };
-if (map.complete && map.naturalWidth) ready();
-else {
-  map.addEventListener("load", ready);
-  map.addEventListener("error", () => { $("loading").textContent = "地圖沒有載入成功，請重新整理"; });
+const mapReady = new Promise(done => {
+  const ok = () => { $("loading").hidden = true; done(); };
+  if (map.complete && map.naturalWidth) return ok();
+  map.addEventListener("load", ok);
+  map.addEventListener("error", () => { $("loading").textContent = "地圖沒有載入成功，請重新整理"; done(); });
+});
+
+async function boot() {
+  render();
+  fit();
+  Progress.onChange(render);
+
+  const q = new URLSearchParams(location.search), code = q.get("k"), test = q.get("t");
+  // 把代碼從網址列拿掉：重新整理不會重播，轉傳網頁也不會帶到代碼
+  if (code !== null || test !== null) {
+    try { history.replaceState(null, "", location.pathname); } catch (e) { /* 不影響解鎖 */ }
+  }
+  if (CFG.openTestMode || (test && await Progress.isTestCode(test))) enableTestMode();
+
+  if (code !== null) {
+    const spot = await Progress.spotForCode(code);
+    const isNew = spot && Progress.add(spot.id);      // 先存進度，再等地圖和播動畫
+    await Promise.race([mapReady, wait(6000)]);
+    if (spot) arrive(spot, isNew); else openBadLink();
+  } else if (Progress.complete && !Progress.doneSeen) {
+    await mapReady;
+    celebrate();                      // 上次點亮最後一站後，還沒看到完成畫面就關掉了
+  }
+  Progress.startSync();
 }
+boot();
 })();
