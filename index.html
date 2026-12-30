@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>築夢森居集點地圖</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f3f3">
+<link rel="preload" as="image" href="assets/map.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>闖關集點地圖</h1>
+  <div id="progress" role="status">
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+      <circle cx="18" cy="18" r="14"/><circle id="ring" cx="18" cy="18" r="14" pathLength="100"/>
+    </svg>
+    <span>已點亮 <b id="count">0</b>／<span class="total"></span></span>
+  </div>
+</header>
+
+<main id="wrap">
+  <div id="stage">
+    <img id="map" src="assets/map.webp" width="2000" height="2351" alt="築夢森居園區地圖" draggable="false">
+    <div id="spots"></div>
+  </div>
+  <p id="loading">地圖打開中…</p>
+  <button id="overview" type="button" hidden>看整張地圖</button>
+  <button id="preview-open" type="button" hidden>預覽工具</button>
+</main>
+
+<footer>
+  <nav id="chips" aria-label="九個關卡"></nav>
+  <a class="btn main" id="foot-line" data-go="line">回到 LINE 繼續闖關</a>
+  <button class="btn main" id="foot-done" type="button" hidden>看完成畫面</button>
+</footer>
+
+<!-- 點站點、或解鎖成功時出現的卡片 -->
+<div class="veil" id="sheet" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <p id="sheet-state"></p>
+    <h2 id="sheet-title"></h2>
+    <p id="sheet-place"></p>
+    <p id="sheet-note"></p>
+    <a class="btn main" id="sheet-line" data-go="line">回到 LINE 繼續闖關</a>
+    <button class="btn" type="button" data-close>看地圖</button>
+  </section>
+</div>
+
+<!-- 九站全亮 -->
+<div class="veil center" id="done" hidden>
+  <section class="card" role="dialog" aria-modal="true" aria-labelledby="done-title">
+    <img src="assets/good.webp" width="510" height="304" alt="牛津比出 Good！">
+    <h2 id="done-title"></h2>
+    <p><span class="total"></span> 個站點全部亮起來了</p>
+    <a class="btn main" id="done-story" data-go="story"></a>
+    <button class="btn" type="button" data-close>回到地圖</button>
+  </section>
+</div>
+
+<!-- 預覽工具（正式玩家看不到） -->
+<div class="veil" id="preview" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <h2 id="preview-title">預覽工具</h2>
+    <p>按一個數字，模擬玩家剛破完那一關、從 LINE 連進來。</p>
+    <div id="preview-spots"></div>
+    <div class="row">
+      <button class="btn" type="button" data-preview="reset">全部變暗</button>
+      <button class="btn" type="button" data-preview="eight">亮 8 站</button>
+      <button class="btn" type="button" data-preview="done">完成畫面</button>
+    </div>
+    <p id="preview-missing"></p>
+    <button class="btn" type="button" data-close>關閉</button>
+  </section>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
